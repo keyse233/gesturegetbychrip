@@ -1,4 +1,3 @@
-[README.md](https://github.com/user-attachments/files/35673075/README.md)
 # 采集端使用说明（手机浏览器 · 纯本地保存）
 
 一个 HTML 文件搞定采集：播放 chirp + 录音 + 逐帧自检 + 本地保存。
@@ -90,7 +89,7 @@ labels.csv
 
 ```
 file, class, participant, session, rep, distance_cm, direction,
-fs, gain, frames, peak, clip_pct, motion_db, tau_min, tau_max, ts
+fs, gain, frames, peak, clip_pct, motion_db, tau_min, tau_max, app_ver, ts
 ```
 
 - `class`：G1/G2/G3/G4/N
@@ -99,6 +98,7 @@ fs, gain, frames, peak, clip_pct, motion_db, tau_min, tau_max, ts
 - `motion_db`：运动对比度（相对静止背景的最大偏离，90 分位），静止约 3–5，做手势应 ≥ 10
 - `tau_min` / `tau_max`：逐帧回波时延范围（ms），做手势时这个区间应该张开
 - `peak` / `clip_pct` / `frames`：采集质量，方便筛坏样本
+- `app_ver`：采集端版本号（页面右上角那个）。**算法改过以后，不同版本的指标不可直接比较**
 
 ---
 
@@ -167,4 +167,21 @@ postGoMs: 1600,        // 从"开始"到抓取的延时，改手势速度时一�
 gain: 0.35             // 初始播放音量
 ```
 
-改完记得 MATLAB 那边的匹配滤波模板参数也要同步。
+改完记得 MATLAB 那边的匹配滤波模板参数也要同步，并把顶部的 `VERSION` 一起改掉。
+
+---
+
+## 8. 版本记录
+
+页面右上角显示当前版本，同时写进 `labels.csv` 的 `app_ver` 列。
+**改了算法就一定要改版本号**——否则分不清哪批数据是用哪套指标采的。
+
+| 版本 | 改动 |
+|---|---|
+| v1.3.0 | 加版本号显示；帧跟踪锁定（修 1/5 概率的分帧失败）+ 分帧质量自检；CSV 增加 `app_ver` |
+| v1.2.0 | 「调制 dB」改为匹配滤波 + 扣背景的「运动对比度」；画 τ(t) 轨迹与期望时延虚线 |
+| v1.1.0 | 去掉上传服务器，改为纯本地保存：单段下载 / 打包 ZIP / IndexedDB 兜底 |
+| v1.0.0 | 首版：chirp 播放 + 录音 + 上传到 PC |
+
+升级步骤：覆盖 `index.html` → 提交 → 手机地址加 `?v=3` 强刷 → 确认右上角版本号变了。
+旧版本采的数据不要和新版本混在一起做统计。
