@@ -1,0 +1,1074 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<meta name="theme-color" content="#0b0f14" />
+<title>声学手势 · 采集端</title>
+<style>
+  :root{
+    --bg:#0b0f14; --card:#141b23; --line:#22303c; --fg:#e8eef4; --muted:#8494a3;
+    --accent:#2ee6c0; --danger:#ff5470; --warn:#ffb454; --ok:#39d98a;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%}
+  body{
+    background:var(--bg);color:var(--fg);
+    font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-user-select:none;user-select:none;overscroll-behavior:none;
+  }
+  header{position:sticky;top:0;z-index:20;background:rgba(11,15,20,.94);backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);padding:10px 14px}
+  .title{font-size:15px;font-weight:700;letter-spacing:.4px}
+  .sub{font-size:12px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
+  main{padding:12px 12px 40px;display:flex;flex-direction:column;gap:10px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+  .row{display:flex;gap:10px}
+  .row.between{justify-content:space-between;align-items:center}
+  label.field{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted);flex:1}
+  select,input[type=text]{
+    width:100%;background:#0d141b;color:var(--fg);border:1px solid var(--line);
+    border-radius:10px;padding:11px 10px;font-size:16px;appearance:none;
+  }
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .hint{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.55}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .btn{border:none;border-radius:14px;font-size:16px;font-weight:600;padding:15px 12px;
+    color:#04120f;background:var(--accent);font-family:inherit}
+  .btn:disabled{opacity:.32}
+  .btn.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+  .btn.rec{padding:26px 12px;font-size:21px;letter-spacing:2px;
+    background:linear-gradient(180deg,#39f2cb,#17b89c);box-shadow:0 8px 26px rgba(46,230,192,.18)}
+  .btn.rec.busy{background:var(--warn);color:#1b1200}
+  .btn.tiny{padding:9px 11px;font-size:12px;border-radius:10px;background:transparent;
+    color:var(--fg);border:1px solid var(--line);font-weight:500}
+  .btn.tiny:disabled{opacity:.35}
+  .metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+  .metric{background:#0d141b;border-radius:10px;padding:7px 6px;text-align:center}
+  .metric b{display:block;font-size:15px;font-variant-numeric:tabular-nums}
+  .metric span{font-size:10px;color:var(--muted)}
+  canvas{width:100%;display:block;border-radius:10px;background:#0d141b;margin-top:8px;touch-action:none}
+  #cvWave{height:96px}
+  #cvBars{height:84px}
+  ul{list-style:none;margin:8px 0 0;padding:0;max-height:260px;overflow:auto}
+  li{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:12px}
+  li:first-child{border-top:none}
+  li .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
+  li .st{font-size:11px;padding:2px 6px;border-radius:6px;background:#1d2733;color:var(--muted);white-space:nowrap}
+  li .st.ok{background:rgba(57,217,138,.15);color:var(--ok)}
+  li .st.new{background:rgba(255,180,84,.14);color:var(--warn)}
+  li a.dl{color:var(--accent);text-decoration:none;font-size:11px;padding:0 2px}
+  details summary{cursor:pointer;font-size:13px;color:var(--muted);outline:none}
+  details[open] summary{margin-bottom:10px}
+  .diag{font-size:12px;line-height:1.7;color:var(--muted)}
+  .diag b{color:var(--fg);font-weight:600}
+  .bad{color:var(--danger)!important}
+  .good{color:var(--ok)!important}
+  .warnc{color:var(--warn)!important}
+  .chk{display:flex;align-items:center;gap:9px;font-size:13px;color:var(--fg);padding:4px 0}
+  .chk input{width:20px;height:20px;accent-color:var(--accent)}
+  #overlay{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;
+    font-size:110px;font-weight:800;color:#04120f;background:rgba(46,230,192,.22);
+    backdrop-filter:blur(3px);pointer-events:none}
+  #overlay.show{display:flex}
+  #overlay.go{background:rgba(46,230,192,.55);font-size:64px;letter-spacing:12px}
+  #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:60;
+    background:#1d2733;border:1px solid var(--line);color:var(--fg);font-size:13px;
+    padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:86vw;text-align:center}
+  #toast.show{opacity:1}
+  .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--muted);margin-right:5px;vertical-align:middle}
+  .dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+</style>
+</head>
+<body>
+<header>
+  <div class="title">声学手势 · 采集端</div>
+  <div class="sub" id="statusLine"><span class="dot"></span>未启动</div>
+</header>
+
+<main>
+  <section class="card">
+    <div class="diag" id="diag">检测中…</div>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <label class="field">被试
+        <select id="pid"><option>P1</option><option>P2</option><option>P3</option><option>P4</option></select>
+      </label>
+      <label class="field">距离
+        <select id="dist">
+          <option value="15">15 cm</option><option value="20">20 cm</option>
+          <option value="25" selected>25 cm</option><option value="30">30 cm</option>
+          <option value="40">40 cm</option><option value="50">50 cm</option>
+        </select>
+      </label>
+    </div>
+    <label class="field" style="margin-top:10px">类别
+      <select id="cls">
+        <option value="G1">G1 左→右</option>
+        <option value="G2">G2 右→左</option>
+        <option value="G3">G3 靠近</option>
+        <option value="G4">G4 远离</option>
+        <option value="N">N 静止（负类）</option>
+      </select>
+    </label>
+    <div class="hint" id="clsHint"></div>
+  </section>
+
+  <div class="grid2">
+    <button class="btn" id="btnArm">启动</button>
+    <button class="btn ghost" id="btnStop" disabled>停止</button>
+  </div>
+
+  <button class="btn rec" id="btnRec" disabled>录 一 段</button>
+
+  <section class="card">
+    <div class="metrics">
+      <div class="metric"><b id="mFrames">–</b><span>帧数</span></div>
+      <div class="metric"><b id="mPeak">–</b><span>峰值</span></div>
+      <div class="metric"><b id="mClip">–</b><span>削波%</span></div>
+      <div class="metric"><b id="mEcho">–</b><span>运动 dB</span></div>
+    </div>
+    <canvas id="cvWave"></canvas>
+    <canvas id="cvBars"></canvas>
+    <div class="hint" id="tauInfo" style="margin-top:6px">—</div>
+  </section>
+
+  <section class="card">
+    <div class="row between" style="margin-bottom:2px">
+      <span style="font-size:13px">本次记录 <b id="cnt">0</b>
+        <span id="cntNew" class="warnc" style="font-size:12px"></span>
+      </span>
+    </div>
+    <div class="grid3" style="margin-top:8px">
+      <button class="btn tiny" id="btnZip">打包下载 ZIP</button>
+      <button class="btn tiny" id="btnCsv">导出 labels.csv</button>
+      <button class="btn tiny" id="btnClear">清空列表</button>
+    </div>
+    <ul id="list"></ul>
+  </section>
+
+  <details class="card">
+    <summary>设置 / 使用说明</summary>
+
+    <div class="chk" style="margin-bottom:6px">
+      <input type="checkbox" id="autoSave" />
+      <label for="autoSave">每段录完立即保存到本机（独立 WAV 文件）</label>
+    </div>
+    <div class="hint" style="margin-top:0;margin-bottom:12px">
+      关闭时数据先存在本机浏览器里（IndexedDB，刷新/切后台不丢），
+      采完一批后点「打包下载 ZIP」一次性拿到全部 WAV + labels.csv。
+    </div>
+
+    <label class="field" style="margin-bottom:10px">播放音量 <b id="gainLabel" style="color:var(--fg)">35%</b>
+      <input type="range" id="gain" min="10" max="80" step="5" value="35" />
+    </label>
+
+    <div class="hint">
+      <b style="color:var(--fg)">采集流程</b><br>
+      1. 手机固定在支架上，扬声器/麦克风朝向手势区，贴胶带标记距离。<br>
+      2. 点「启动」→ 允许麦克风 → 手机持续播放 chirp 并录音。<br>
+      3. 选好被试与类别，点「录一段」→ 3-2-1 倒计时 → 屏幕闪绿开始做手势。<br>
+      4. 每段自动截取 2.2 s（含 0.6 s 前置基线）并存入列表。<br><br>
+      <b style="color:var(--fg)">手势规范</b><br>
+      G1/G2：手掌并拢垂直桌面，从一侧胶带线横扫到另一侧，全程约 0.6 s。<br>
+      G3/G4：沿正前方轴线，从 40 cm 推到 15 cm（或反向），速度均匀。<br>
+      N：手停在 25 cm 处不动，保持 2 s。<br><br>
+      <b style="color:var(--fg)">绿灯标准</b>：帧数≈36；峰值 0.2–0.7（<span class="bad">接近 1 就是削波</span>）；
+      「运动 dB」静止时 2–5，做手势应升到 10 以上；τ 点落在橙虚线附近并上下抖动。<br><br>
+      <b style="color:var(--fg)">数据在哪</b>：ZIP 里的 WAV 直接拖到电脑就能用；
+      Android 下载在 <code>Download/</code>，iOS 在「文件」App 里。
+    </div>
+  </details>
+</main>
+
+<div id="overlay"></div>
+<div id="toast"></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ============================ 配置 ============================ */
+var CFG = {
+  f0: 5000, f1: 10000,
+  chirpMs: 40,
+  periodMs: 60,
+  fadeMs: 2,
+  trainSec: 60,
+  recSec: 2.2,
+  postGoMs: 1600,
+  ringSec: 6,
+  gain: 0.35
+};
+
+var DIR = {G1:'L2R', G2:'R2L', G3:'IN', G4:'OUT', N:'STILL'};
+var HINT = {
+  G1:'手掌并拢垂直桌面，从左侧胶带线横向扫到右侧，全程约 0.6 s。',
+  G2:'与 G1 同路径同速度，方向相反（右→左）。',
+  G3:'沿正前方轴线，从约 40 cm 匀速推到约 15 cm。',
+  G4:'沿正前方轴线，从约 15 cm 匀速退回约 40 cm。',
+  N :'手停在 25 cm 处保持不动，全程不做动作（用于测误触发）。'
+};
+var CSV_COLS = ['file','class','participant','session','rep','distance_cm','direction',
+                'fs','gain','frames','peak','clip_pct','motion_db','tau_min','tau_max','ts'];
+
+/* ============================ 状态 ============================ */
+var S = {
+  ctx:null, stream:null, srcNode:null, playSrc:null, gainNode:null, worklet:null, proc:null,
+  ring:null, fs:48000, armed:false, busy:false,
+  items:[], rep:{}, persist:true, autoSave:false
+};
+
+var $ = function(id){ return document.getElementById(id); };
+var sleep = function(ms){ return new Promise(function(r){ setTimeout(r, ms); }); };
+
+/* ============================ 环形缓冲 ============================ */
+function Ring(cap){
+  this.cap = cap; this.buf = new Float32Array(cap); this.w = 0; this.total = 0;
+}
+Ring.prototype.push = function(x){
+  var cap = this.cap, w = this.w, i;
+  if (x.length >= cap){ this.buf.set(x.subarray(x.length-cap)); this.w = 0; this.total += x.length; return; }
+  for (i=0;i<x.length;i++){ this.buf[w] = x[i]; w++; if (w===cap) w = 0; }
+  this.w = w; this.total += x.length;
+};
+Ring.prototype.last = function(n){
+  var cap = this.cap;
+  n = Math.min(n, Math.min(this.total, cap));
+  var out = new Float32Array(n);
+  var idx = (this.w - n) % cap; if (idx < 0) idx += cap;
+  for (var i=0;i<n;i++){ out[i] = this.buf[idx]; idx++; if (idx===cap) idx = 0; }
+  return out;
+};
+
+/* ============================ chirp 序列 ============================ */
+function buildTrain(ctx){
+  var fs = ctx.sampleRate;
+  var periodN = Math.round(CFG.periodMs/1000*fs);
+  var chirpN  = Math.round(CFG.chirpMs/1000*fs);
+  var frames  = Math.round(CFG.trainSec*1000/CFG.periodMs);
+  var buf = ctx.createBuffer(1, frames*periodN, fs);
+  var d = buf.getChannelData(0);
+  var one = new Float32Array(chirpN);
+  var B = CFG.f1 - CFG.f0, T = CFG.chirpMs/1000;
+  var fadeN = Math.max(1, Math.round(CFG.fadeMs/1000*fs));
+  for (var n=0;n<chirpN;n++){
+    var t = n/fs;
+    var ph = 2*Math.PI*(CFG.f0*t + (B/(2*T))*t*t);
+    var w = 1;
+    if (n < fadeN) w = 0.5*(1-Math.cos(Math.PI*n/fadeN));
+    else if (n >= chirpN-fadeN) w = 0.5*(1-Math.cos(Math.PI*(chirpN-1-n)/fadeN));
+    one[n] = Math.sin(ph)*w;
+  }
+  for (var f=0; f<frames; f++) d.set(one, f*periodN);
+  return buf;
+}
+
+/* ============================ 采集 ============================ */
+var WORKLET_SRC = [
+'class RP extends AudioWorkletProcessor {',
+'  constructor(){ super(); this.b = new Float32Array(2048); this.n = 0; }',
+'  process(inputs){',
+'    const ch = inputs[0] && inputs[0][0];',
+'    if (!ch) return true;',
+'    for (let i=0;i<ch.length;i++){',
+'      this.b[this.n++] = ch[i];',
+'      if (this.n === this.b.length){ this.port.postMessage(this.b.slice(0)); this.n = 0; }',
+'    }',
+'    return true;',
+'  }',
+'}',
+'registerProcessor("rec-proc", RP);'
+].join('\n');
+
+async function arm(){
+  if (S.armed) return;
+  setStatus('正在启动…');
+
+  // AudioContext 必须在用户手势里同步创建（iOS 限制），不能等 getUserMedia
+  try { S.ctx = new AudioContext({sampleRate:48000, latencyHint:'interactive'}); }
+  catch(e){
+    try { S.ctx = new AudioContext(); }
+    catch(e2){ toast('浏览器不支持 WebAudio'); return; }
+  }
+
+  try {
+    S.stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation:false, noiseSuppression:false, autoGainControl:false,
+        channelCount:1, sampleRate:48000
+      },
+      video:false
+    });
+  } catch(e){
+    toast('打不开麦克风：' + (e && e.message ? e.message : e));
+    setStatus('启动失败');
+    try { S.ctx.close(); } catch(e2){}
+    S.ctx = null;
+    return;
+  }
+
+  if (S.ctx.state === 'suspended') { try { await S.ctx.resume(); } catch(e){} }
+  if (S.ctx.state !== 'running'){
+    setTimeout(function(){
+      if (S.ctx && S.ctx.state !== 'running') toast('音频被浏览器挂起：请点一下页面任意位置');
+    }, 800);
+  }
+  S.fs = S.ctx.sampleRate;
+
+  var buf = buildTrain(S.ctx);
+  var src = S.ctx.createBufferSource();
+  src.buffer = buf; src.loop = true;
+  var g = S.ctx.createGain(); g.gain.value = CFG.gain;
+  src.connect(g); g.connect(S.ctx.destination);
+  src.start();
+  S.playSrc = src; S.gainNode = g;
+
+  S.srcNode = S.ctx.createMediaStreamSource(S.stream);
+  S.ring = new Ring(Math.ceil(CFG.ringSec * S.fs));
+  await setupCapture(S.srcNode);
+
+  S.armed = true;
+  $('btnArm').disabled = true;
+  $('btnStop').disabled = false;
+  $('btnRec').disabled = false;
+  updateDiag();
+  setStatus('采集中 · ' + (S.fs/1000).toFixed(1) + ' kHz · 音量 ' + Math.round(CFG.gain*100) + '%');
+  requestWakeLock();
+}
+
+async function setupCapture(node){
+  var ctx = node.context;
+  if (ctx.audioWorklet && window.AudioWorkletNode){
+    try {
+      var url = URL.createObjectURL(new Blob([WORKLET_SRC], {type:'application/javascript'}));
+      await ctx.audioWorklet.addModule(url);
+      var n = new AudioWorkletNode(ctx, 'rec-proc', {numberOfInputs:1, numberOfOutputs:1, outputChannelCount:[1]});
+      n.port.onmessage = function(ev){ if (S.ring) S.ring.push(ev.data); };
+      node.connect(n);
+      var zero = ctx.createGain(); zero.gain.value = 0;
+      n.connect(zero); zero.connect(ctx.destination);
+      S.worklet = n;
+      return;
+    } catch(e){ console.warn('AudioWorklet 失败，退回 ScriptProcessor', e); }
+  }
+  var p = ctx.createScriptProcessor(2048, 1, 1);
+  p.onaudioprocess = function(ev){
+    if (S.ring) S.ring.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
+  };
+  node.connect(p);
+  var z2 = ctx.createGain(); z2.gain.value = 0;
+  p.connect(z2); z2.connect(ctx.destination);
+  S.proc = p;
+}
+
+function stopAll(){
+  try { if (S.playSrc) S.playSrc.stop(); } catch(e){}
+  try { if (S.worklet) S.worklet.disconnect(); } catch(e){}
+  try { if (S.proc) { S.proc.disconnect(); S.proc.onaudioprocess = null; } } catch(e){}
+  try { if (S.srcNode) S.srcNode.disconnect(); } catch(e){}
+  try { if (S.stream) S.stream.getTracks().forEach(function(t){ t.stop(); }); } catch(e){}
+  try { if (S.ctx) S.ctx.close(); } catch(e){}
+  S.ctx = null; S.stream = null; S.playSrc = null; S.worklet = null; S.proc = null;
+  S.srcNode = null; S.ring = null; S.armed = false;
+  $('btnArm').disabled = false;
+  $('btnStop').disabled = true;
+  $('btnRec').disabled = true;
+  releaseWakeLock();
+  setStatus('已停止');
+  updateDiag();
+}
+
+/* ============================ 一次采集 ============================ */
+async function doTrial(){
+  if (!S.armed) { toast('请先点「启动」'); return; }
+  if (S.busy) return;
+  S.busy = true;
+  $('btnRec').disabled = true;
+  $('btnRec').classList.add('busy');
+  try {
+    for (var i=3;i>=1;i--){
+      showOverlay(String(i), false);
+      if (navigator.vibrate) navigator.vibrate(20);
+      await sleep(700);
+    }
+    showOverlay('开始', true);
+    if (navigator.vibrate) navigator.vibrate(90);
+    await sleep(CFG.postGoMs);
+    hideOverlay();
+
+    var n = Math.round(CFG.recSec * S.fs);
+    if (!S.ring || S.ring.total < n){ toast('缓冲不足，请稍后重试'); return; }
+    onSegment(S.ring.last(n));
+  } finally {
+    S.busy = false;
+    hideOverlay();
+    $('btnRec').disabled = false;
+    $('btnRec').classList.remove('busy');
+  }
+}
+
+function onSegment(x){
+  var res = analyze(x, S.fs);
+  drawAll(res);
+
+  var meta = currentMeta(res);
+  var item = {
+    name: nextName(meta),
+    meta: meta,
+    res: res,
+    blob: encodeWav(x, S.fs),
+    saved: false
+  };
+  S.items.unshift(item);
+  refreshCount();
+  renderList();
+  store(item);
+
+  if (S.autoSave) download(item);
+}
+
+function currentMeta(res){
+  var cls = $('cls').value;
+  var pid = $('pid').value;
+  var dist = $('dist').value;
+  var key = pid + '|' + cls;
+  S.rep[key] = (S.rep[key] || 0) + 1;
+  return {
+    cls: cls,
+    participant: pid,
+    session: 1,
+    rep: S.rep[key],
+    distance_cm: Number(dist),
+    direction: DIR[cls] || 'NA',
+    fs: S.fs,
+    gain: Math.round(CFG.gain*100),
+    frames: res.frames,
+    peak: Number(res.peak.toFixed(3)),
+    clip_pct: Number((res.clipPct*100).toFixed(3)),
+    motion_db: Number(res.contrast.toFixed(1)),
+    tau_min: Number(res.tauMin.toFixed(2)),
+    tau_max: Number(res.tauMax.toFixed(2)),
+    ts: new Date().toISOString(),
+    ua: navigator.userAgent.slice(0, 120)
+  };
+}
+
+function nextName(m){
+  var r = String(m.rep).padStart(3,'0');
+  return m.cls + '_' + m.participant + '_S' + m.session + '_r' + r + '_' +
+         m.distance_cm + 'cm_' + m.direction + '_' + Math.round(m.fs/1000) + 'k.wav';
+}
+
+/* ============================ 分析 ============================ */
+/* 真・匹配滤波：每帧与模板做互相关，定位回波峰（相对直达峰）与时延——
+   这才看得见手。之前用"逐帧总能量"是错的：直达声比回波强 20~30 dB，
+   总能量被直达声钉死，手怎么动都不会变。 */
+function analyze(x, fs){
+  var n = x.length, i, b, k;
+  var peak = 0, clip = 0;
+  for (i=0;i<n;i++){
+    var a = Math.abs(x[i]);
+    if (a > peak) peak = a;
+    if (a >= 0.98) clip++;
+  }
+
+  // 包络：0.25 ms 一格
+  var bucket = Math.max(1, Math.round(0.00025*fs));
+  var envN = Math.floor(n/bucket);
+  var env = new Float32Array(envN);
+  for (b=0;b<envN;b++){
+    var m = 0, s0 = b*bucket;
+    for (i=0;i<bucket;i++){ var v = Math.abs(x[s0+i]); if (v > m) m = v; }
+    env[b] = m;
+  }
+
+  // 帧起点：间隔锁到 40 ms（扬声器在 ~9.7 kHz 有凹陷，会让一次 chirp 出现两个上升沿）
+  var sorted = Array.prototype.slice.call(env).sort(function(p,q){return p-q;});
+  var p99 = sorted[Math.max(0, Math.floor(0.99*(sorted.length-1)))] || 0;
+  var th = 0.30 * Math.max(p99, 1e-6);
+  var onsets = [];
+  var minGap = Math.round(0.040*fs);
+  for (b=1;b<envN;b++){
+    if (env[b] >= th && env[b-1] < th){
+      var s = b*bucket;
+      if (!onsets.length || s - onsets[onsets.length-1] > minGap) onsets.push(s);
+    }
+  }
+
+  var out = {peak:peak, clipPct: clip/n, frames: onsets.length, env:env,
+             taus:[], levels:[], contrast:-99, tauMin:0, tauMax:0, tauExp:0, ok:false};
+  if (onsets.length < 3) return out;
+
+  // 2 倍抽取到 ~24 kHz：只丢 12 kHz 以上，运算量降到 1/4
+  var dec = 2;
+  var fsd = fs/dec;
+  var y = new Float32Array(Math.floor(n/dec));
+  for (i=0;i<y.length;i++) y[i] = 0.5*(x[2*i] + x[2*i+1]);
+
+  var tplN = Math.round(0.040*fsd);
+  var s0d = Math.round(onsets[0]/dec);
+  if (s0d + tplN >= y.length) return out;
+
+  var tpl = new Float32Array(tplN);
+  var mu = 0;
+  for (i=0;i<tplN;i++){ tpl[i] = y[s0d+i]; mu += tpl[i]; }
+  mu /= tplN;
+  var nrm = 0;
+  for (i=0;i<tplN;i++){ tpl[i] -= mu; nrm += tpl[i]*tpl[i]; }
+  nrm = Math.sqrt(nrm) || 1;
+  for (i=0;i<tplN;i++) tpl[i] /= nrm;
+
+  var maxLag = Math.round(0.006*fsd);   // 0~6 ms
+  var dWin   = Math.round(0.0005*fsd);  // 0.5 ms 内算直达峰
+  var lagN   = maxLag - dWin;
+  if (lagN < 16) return out;
+
+  // 每一帧的相关剖面（归一化到该帧直达峰）
+  var prof = [], acc, ar, lag, base, bestD, row;
+  for (k=0;k<onsets.length;k++){
+    base = Math.round(onsets[k]/dec);
+    if (base + tplN + maxLag >= y.length) break;
+    bestD = 0;
+    row = new Float32Array(lagN);
+    for (lag=0; lag<=maxLag; lag++){
+      acc = 0;
+      for (i=0;i<tplN;i++) acc += y[base+i+lag]*tpl[i];
+      ar = Math.abs(acc);
+      if (lag <= dWin){ if (ar > bestD) bestD = ar; }
+      else row[lag-dWin-1] = ar;
+    }
+    if (bestD <= 1e-9) continue;
+    for (i=0;i<lagN;i++) row[i] /= bestD;
+    prof.push(row);
+  }
+
+  var M = prof.length;
+  out.frames = M;
+  if (M < 5) return out;
+
+  // 平均剖面 = 静止背景（桌面、支架、手机自身）。手不动时它就是全部。
+  var mean = new Float32Array(lagN);
+  for (k=0;k<M;k++) for (i=0;i<lagN;i++) mean[i] += prof[k][i];
+  for (i=0;i<lagN;i++) mean[i] /= M;
+
+  // 每帧找出"比静止背景突然变亮最多"的时延 —— 那才是手
+  var FLOOR = 0.0178;   // -35 dB，低于此当噪声，不参与比较
+  for (k=0;k<M;k++){
+    var best = 0, bl = 0;
+    for (i=0;i<lagN;i++){
+      var v = prof[k][i];
+      if (v < FLOOR) continue;
+      var dd = 20*Math.log10(v/(mean[i] + 1e-12));
+      if (dd > best){ best = dd; bl = i; }
+    }
+    out.levels.push(best);
+    out.taus.push((dWin + 1 + bl)/fsd*1000);
+  }
+
+  var lv = out.levels.slice().sort(function(p,q){return p-q;});
+  out.contrast = lv[Math.min(lv.length-1, Math.floor(0.90*(lv.length-1)))];
+  out.contrastMax = lv[lv.length-1];
+  out.tauMin = Math.min.apply(null, out.taus);
+  out.tauMax = Math.max.apply(null, out.taus);
+  var dist = Number($('dist').value)/100;
+  out.tauExp = 2*dist/343*1000;
+  out.ok = true;
+  return out;
+}
+
+/* ============================ 绘图 ============================ */
+function prep(cv){
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  var w = cv.clientWidth || 320, h = cv.clientHeight || 90;
+  if (cv.width !== Math.round(w*dpr) || cv.height !== Math.round(h*dpr)){
+    cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr);
+  }
+  var g = cv.getContext('2d');
+  g.setTransform(dpr,0,0,dpr,0,0);
+  g.clearRect(0,0,w,h);
+  return {g:g, w:w, h:h};
+}
+
+function drawAll(res){
+  $('mFrames').textContent = String(res.frames);
+  $('mPeak').textContent = res.peak.toFixed(2);
+  $('mClip').textContent = (res.clipPct*100).toFixed(1);
+  $('mEcho').textContent = res.ok ? res.contrast.toFixed(0) : '–';
+
+  // 波形包络
+  var wave = prep($('cvWave')), g = wave.g, w = wave.w, h = wave.h;
+  var env = res.env, N = env.length;
+  g.strokeStyle = res.clipPct > 0.005 ? '#ff5470' : '#2ee6c0';
+  g.lineWidth = 1.2;
+  g.beginPath();
+  for (var x=0;x<w;x++){
+    var a0 = Math.floor(x*N/w), b0 = Math.max(a0+1, Math.floor((x+1)*N/w));
+    var m = 0;
+    for (var i=a0;i<b0 && i<N;i++) if (env[i]>m) m = env[i];
+    var y = h - Math.min(1, m)*h*0.96 - 1;
+    if (x===0) g.moveTo(x,y); else g.lineTo(x,y);
+  }
+  g.stroke();
+  g.strokeStyle = 'rgba(132,148,163,.35)';
+  g.beginPath(); g.moveTo(0, h*0.5); g.lineTo(w, h*0.5); g.stroke();
+
+  // τ(t) 回波轨迹
+  var c = prep($('cvBars')), bg = c.g, bw = c.w, bh = c.h;
+  var TMAX = 6;
+  var yOf = function(t){ return bh - 2 - (Math.min(t,TMAX)/TMAX)*(bh-6); };
+
+  bg.strokeStyle = 'rgba(132,148,163,.15)';
+  bg.fillStyle = 'rgba(132,148,163,.55)';
+  bg.font = '10px sans-serif';
+  for (var t=0; t<=TMAX; t+=2){
+    var gy = yOf(t);
+    bg.beginPath(); bg.moveTo(0, gy); bg.lineTo(bw, gy); bg.stroke();
+    bg.fillText(t + 'ms', 3, Math.max(9, gy-2));
+  }
+
+  if (res.ok && res.taus.length){
+    var ye = yOf(res.tauExp);
+    bg.strokeStyle = 'rgba(255,180,84,.7)';
+    if (bg.setLineDash) bg.setLineDash([5,4]);
+    bg.beginPath(); bg.moveTo(0, ye); bg.lineTo(bw, ye); bg.stroke();
+    if (bg.setLineDash) bg.setLineDash([]);
+
+    var M = res.taus.length, slot = bw/M, k, px, py;
+    bg.lineWidth = 1;
+    bg.strokeStyle = 'rgba(46,230,192,.30)';
+    bg.beginPath();
+    for (k=0;k<M;k++){
+      px = (k+0.5)*slot; py = yOf(res.taus[k]);
+      if (k===0) bg.moveTo(px,py); else bg.lineTo(px,py);
+    }
+    bg.stroke();
+
+    for (k=0;k<M;k++){
+      var lv = res.levels[k];
+      bg.fillStyle = lv > 8 ? '#39f2cb' : lv > 5 ? '#ffb454' : 'rgba(120,140,160,.55)';
+      bg.beginPath();
+      bg.arc((k+0.5)*slot, yOf(res.taus[k]), lv > 8 ? 3.0 : 2.2, 0, 6.2832);
+      bg.fill();
+    }
+  }
+
+  var info = $('tauInfo');
+  if (res.ok){
+    info.textContent = 'τ ' + res.tauMin.toFixed(2) + '–' + res.tauMax.toFixed(2) +
+      ' ms（橙虚线＝' + res.tauExp.toFixed(2) + ' ms 期望）· 运动对比度 ' +
+      res.contrast.toFixed(0) + ' dB（峰值 ' + res.contrastMax.toFixed(0) + '）';
+  } else {
+    info.textContent = '没测到稳定的 chirp 帧：检查音量 / 是否被静音';
+  }
+}
+
+/* ============================ WAV ============================ */
+function encodeWav(x, fs){
+  var n = x.length;
+  var buf = new ArrayBuffer(44 + n*2);
+  var v = new DataView(buf);
+  var wr = function(off, s){ for (var i=0;i<s.length;i++) v.setUint8(off+i, s.charCodeAt(i)); };
+  wr(0,'RIFF'); v.setUint32(4, 36+n*2, true); wr(8,'WAVE');
+  wr(12,'fmt '); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+  v.setUint32(24,fs,true); v.setUint32(28,fs*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true);
+  wr(36,'data'); v.setUint32(40,n*2,true);
+  var o = 44;
+  for (var i=0;i<n;i++){
+    var s = Math.max(-1, Math.min(1, x[i]));
+    v.setInt16(o, s < 0 ? s*0x8000 : s*0x7FFF, true);
+    o += 2;
+  }
+  return new Blob([buf], {type:'audio/wav'});
+}
+
+/* ============================ ZIP（store，无压缩） ============================ */
+var CRC_TABLE = (function(){
+  var t = new Uint32Array(256);
+  for (var n=0;n<256;n++){
+    var c = n;
+    for (var k=0;k<8;k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(u8){
+  var c = 0xFFFFFFFF;
+  for (var i=0;i<u8.length;i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+function dosTime(d){ return ((d.getHours()<<11) | (d.getMinutes()<<5) | (d.getSeconds()>>1)) & 0xFFFF; }
+function dosDate(d){ return (((d.getFullYear()-1980)<<9) | ((d.getMonth()+1)<<5) | d.getDate()) & 0xFFFF; }
+
+function makeZip(files){
+  var enc = new TextEncoder();
+  var now = new Date(), tm = dosTime(now), dt = dosDate(now);
+  var parts = [], central = [], offset = 0, cdSize = 0;
+
+  files.forEach(function(f){
+    var nm = enc.encode(f.name);
+    var data = f.data;
+    var crc = crc32(data);
+
+    var lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true);
+    lh.setUint16(4, 20, true);
+    lh.setUint16(6, 0x0800, true);
+    lh.setUint16(8, 0, true);
+    lh.setUint16(10, tm, true);
+    lh.setUint16(12, dt, true);
+    lh.setUint32(14, crc, true);
+    lh.setUint32(18, data.length, true);
+    lh.setUint32(22, data.length, true);
+    lh.setUint16(26, nm.length, true);
+    lh.setUint16(28, 0, true);
+    parts.push(new Uint8Array(lh.buffer), nm, data);
+
+    var ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true);
+    ch.setUint16(4, 20, true);
+    ch.setUint16(6, 20, true);
+    ch.setUint16(8, 0x0800, true);
+    ch.setUint16(10, 0, true);
+    ch.setUint16(12, tm, true);
+    ch.setUint16(14, dt, true);
+    ch.setUint32(16, crc, true);
+    ch.setUint32(20, data.length, true);
+    ch.setUint32(24, data.length, true);
+    ch.setUint16(28, nm.length, true);
+    ch.setUint16(30, 0, true);
+    ch.setUint16(32, 0, true);
+    ch.setUint16(34, 0, true);
+    ch.setUint16(36, 0, true);
+    ch.setUint32(38, 0, true);
+    ch.setUint32(42, offset, true);
+    central.push(new Uint8Array(ch.buffer), nm);
+
+    offset += 30 + nm.length + data.length;
+    cdSize += 46 + nm.length;
+  });
+
+  var eocd = new DataView(new ArrayBuffer(22));
+  eocd.setUint32(0, 0x06054b50, true);
+  eocd.setUint16(4, 0, true);
+  eocd.setUint16(6, 0, true);
+  eocd.setUint16(8, files.length, true);
+  eocd.setUint16(10, files.length, true);
+  eocd.setUint32(12, cdSize, true);
+  eocd.setUint32(16, offset, true);
+  eocd.setUint16(20, 0, true);
+
+  return new Blob(parts.concat(central, [new Uint8Array(eocd.buffer)]), {type:'application/zip'});
+}
+
+/* ============================ 本地存储（IndexedDB） ============================ */
+var DB = (function(){
+  var dbp = null;
+  function open(){
+    if (dbp) return dbp;
+    dbp = new Promise(function(res, rej){
+      if (!window.indexedDB) { rej(new Error('no indexedDB')); return; }
+      var rq = indexedDB.open('ag_db', 1);
+      rq.onupgradeneeded = function(){ rq.result.createObjectStore('segs', {keyPath:'name'}); };
+      rq.onsuccess = function(){ res(rq.result); };
+      rq.onerror = function(){ rej(rq.error || new Error('idb error')); };
+    });
+    return dbp;
+  }
+  return {
+    put: function(rec){
+      return open().then(function(db){
+        return new Promise(function(res, rej){
+          var tx = db.transaction('segs','readwrite');
+          tx.objectStore('segs').put(rec);
+          tx.oncomplete = function(){ res(); };
+          tx.onerror = function(){ rej(tx.error); };
+        });
+      });
+    },
+    all: function(){
+      return open().then(function(db){
+        return new Promise(function(res, rej){
+          var tx = db.transaction('segs','readonly');
+          var rq = tx.objectStore('segs').getAll();
+          rq.onsuccess = function(){ res(rq.result || []); };
+          rq.onerror = function(){ rej(rq.error); };
+        });
+      });
+    },
+    del: function(name){
+      return open().then(function(db){
+        return new Promise(function(res, rej){
+          var tx = db.transaction('segs','readwrite');
+          tx.objectStore('segs').delete(name);
+          tx.oncomplete = function(){ res(); };
+          tx.onerror = function(){ rej(tx.error); };
+        });
+      });
+    },
+    clear: function(){
+      return open().then(function(db){
+        return new Promise(function(res, rej){
+          var tx = db.transaction('segs','readwrite');
+          tx.objectStore('segs').clear();
+          tx.oncomplete = function(){ res(); };
+          tx.onerror = function(){ rej(tx.error); };
+        });
+      });
+    }
+  };
+})();
+
+function store(item){
+  if (!S.persist) return;
+  DB.put({name:item.name, meta:item.meta, blob:item.blob, saved:item.saved})
+    .catch(function(err){
+      S.persist = false;
+      updateDiag();
+      toast('本机存储不可用，刷新页面会丢数据：请及时打包下载');
+      console.warn(err);
+    });
+}
+
+async function restore(){
+  try {
+    var recs = await DB.all();
+    if (!recs.length) return;
+    recs.sort(function(a,b){ return (b.meta && b.meta.ts || '').localeCompare(a.meta && a.meta.ts || ''); });
+    S.items = recs.map(function(r){ return {name:r.name, meta:r.meta, blob:r.blob, saved:!!r.saved}; });
+    S.items.forEach(function(it){
+      var m = it.meta || {};
+      var key = (m.participant||'P1') + '|' + (m.cls||'G1');
+      S.rep[key] = Math.max(S.rep[key]||0, m.rep||0);
+    });
+    refreshCount();
+    renderList();
+    toast('已恢复上次未导出的 ' + recs.length + ' 段');
+  } catch(e){
+    S.persist = false;
+    updateDiag();
+  }
+}
+
+/* ============================ 保存 / 导出 ============================ */
+function download(item){
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(item.blob);
+  a.download = item.name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 5000);
+  item.saved = true;
+  if (S.persist) DB.put({name:item.name, meta:item.meta, blob:item.blob, saved:true}).catch(function(){});
+  refreshCount();
+  renderList();
+}
+
+function csvText(items){
+  var lines = [CSV_COLS.join(',')];
+  items.slice().reverse().forEach(function(it){
+    var m = it.meta;
+    lines.push([it.name, m.cls, m.participant, m.session, m.rep, m.distance_cm, m.direction,
+                m.fs, m.gain, m.frames, m.peak, m.clip_pct, m.motion_db, m.tau_min, m.tau_max,
+                m.ts].join(','));
+  });
+  return lines.join('\n');
+}
+
+function saveFile(blob, name){
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 8000);
+}
+
+async function exportZip(){
+  if (!S.items.length){ toast('还没有数据'); return; }
+  toast('正在打包 ' + S.items.length + ' 段…');
+  await sleep(60);
+  try {
+    var files = [];
+    for (var i=0;i<S.items.length;i++){
+      var it = S.items[i];
+      var ab = await it.blob.arrayBuffer();
+      files.push({name:'raw/' + it.name, data:new Uint8Array(ab)});
+    }
+    files.push({name:'labels.csv', data:new TextEncoder().encode(csvText(S.items))});
+
+    var d = new Date();
+    var stamp = d.getFullYear() + String(d.getMonth()+1).padStart(2,'0') + String(d.getDate()).padStart(2,'0') +
+                '_' + String(d.getHours()).padStart(2,'0') + String(d.getMinutes()).padStart(2,'0');
+    saveFile(makeZip(files), 'gestures_' + stamp + '.zip');
+
+    S.items.forEach(function(it){ it.saved = true; });
+    refreshCount();
+    renderList();
+    toast('已打包：' + S.items.length + ' 段 WAV + labels.csv');
+  } catch(e){
+    toast('打包失败：' + e.message);
+  }
+}
+
+function exportCsv(){
+  if (!S.items.length){ toast('还没有数据'); return; }
+  saveFile(new Blob([csvText(S.items)], {type:'text/csv'}), 'labels.csv');
+}
+
+async function clearAll(){
+  if (!S.items.length) return;
+  if (!confirm('清空全部 ' + S.items.length + ' 段？未导出的数据会永久丢失。')) return;
+  S.items = [];
+  try { await DB.clear(); } catch(e){}
+  refreshCount();
+  renderList();
+  toast('已清空');
+}
+
+/* ============================ 列表 ============================ */
+function refreshCount(){
+  var n = S.items.length, m = S.items.filter(function(i){ return !i.saved; }).length;
+  $('cnt').textContent = String(n);
+  $('cntNew').textContent = m ? ('未保存 ' + m + ' 段') : '';
+  $('btnZip').disabled = n === 0;
+  $('btnCsv').disabled = n === 0;
+  $('btnClear').disabled = n === 0;
+}
+
+function renderList(){
+  var ul = $('list');
+  ul.textContent = '';
+  S.items.slice(0, 40).forEach(function(it){
+    var li = document.createElement('li');
+
+    var nm = document.createElement('span');
+    nm.className = 'nm';
+    nm.textContent = it.name.replace('.wav','');
+    nm.title = it.name;
+
+    var st = document.createElement('span');
+    st.className = 'st' + (it.saved ? ' ok' : ' new');
+    st.textContent = it.saved ? '已存' : '待存';
+
+    var dl = document.createElement('a');
+    dl.className = 'dl'; dl.href = '#'; dl.textContent = '保存';
+    dl.onclick = function(e){ e.preventDefault(); download(it); };
+
+    li.appendChild(nm); li.appendChild(st); li.appendChild(dl);
+    ul.appendChild(li);
+  });
+}
+
+/* ============================ UI 杂项 ============================ */
+function setStatus(t){
+  var el = $('statusLine');
+  el.textContent = '';
+  var d = document.createElement('span');
+  d.className = 'dot' + (S.armed ? ' on' : '');
+  el.appendChild(d);
+  el.appendChild(document.createTextNode(t));
+}
+
+var toastTimer = null;
+function toast(msg){
+  var t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 2800);
+}
+
+function showOverlay(txt, isGo){
+  var o = $('overlay');
+  o.textContent = txt;
+  o.className = 'show' + (isGo ? ' go' : '');
+}
+function hideOverlay(){ $('overlay').className = ''; }
+
+function updateDiag(){
+  var d = $('diag');
+  var secure = window.isSecureContext;
+  var hasGUM = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  var st = {};
+  if (S.stream){
+    var tr = S.stream.getAudioTracks()[0];
+    if (tr && tr.getSettings) st = tr.getSettings();
+  }
+  var lines = [];
+  lines.push('<b>安全上下文</b>：' + (secure ? '<span class="good">是</span>' : '<span class="bad">否（麦克风会被拒绝）</span>'));
+  lines.push('<b>麦克风 API</b>：' + (hasGUM ? '<span class="good">可用</span>' : '<span class="bad">不可用</span>'));
+  lines.push('<b>本机存储</b>：' + (S.persist ? '<span class="good">可用</span>' : '<span class="warnc">不可用</span>'));
+  if (S.armed){
+    lines.push('<b>实际采样率</b>：' + S.fs + ' Hz');
+    lines.push('<b>回声消除</b>：' + fmtFlag(st.echoCancellation) +
+               ' · <b>降噪</b>：' + fmtFlag(st.noiseSuppression) +
+               ' · <b>自动增益</b>：' + fmtFlag(st.autoGainControl));
+    lines.push('<b>采集通路</b>：' + (S.worklet ? 'AudioWorklet' : S.proc ? 'ScriptProcessor' : '–'));
+  } else {
+    lines.push('<span style="color:var(--muted)">点击「启动」后显示链路参数</span>');
+  }
+  d.innerHTML = lines.join('<br>');
+}
+
+function fmtFlag(v){
+  if (v === undefined || v === null || v === '') return '<span style="color:var(--muted)">未知</span>';
+  return v ? '<span class="warnc">开（有风险）</span>' : '<span class="good">关</span>';
+}
+
+var wakeLock = null;
+async function requestWakeLock(){
+  try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch(e){}
+}
+function releaseWakeLock(){ try { if (wakeLock) wakeLock.release(); } catch(e){} wakeLock = null; }
+
+/* ============================ 事件绑定 ============================ */
+$('btnArm').onclick = arm;
+$('btnStop').onclick = stopAll;
+$('btnRec').onclick = doTrial;
+$('btnZip').onclick = exportZip;
+$('btnCsv').onclick = exportCsv;
+$('btnClear').onclick = clearAll;
+
+$('cls').onchange = function(){ $('clsHint').textContent = HINT[$('cls').value] || ''; };
+$('clsHint').textContent = HINT['G1'];
+
+$('gain').oninput = function(){
+  var v = Number(this.value)/100;
+  CFG.gain = v;
+  $('gainLabel').textContent = Math.round(v*100) + '%';
+  if (S.gainNode) S.gainNode.gain.value = v;
+  if (S.armed) setStatus('采集中 · ' + (S.fs/1000).toFixed(1) + ' kHz · 音量 ' + Math.round(v*100) + '%');
+};
+
+var autoSaved = '0';
+try { autoSaved = localStorage.getItem('ag.auto') || '0'; } catch(e){}
+S.autoSave = autoSaved === '1';
+$('autoSave').checked = S.autoSave;
+$('autoSave').onchange = function(){
+  S.autoSave = this.checked;
+  try { localStorage.setItem('ag.auto', S.autoSave ? '1' : '0'); } catch(e){}
+};
+
+document.addEventListener('visibilitychange', function(){
+  if (!document.hidden && S.ctx && S.ctx.state === 'suspended') S.ctx.resume();
+});
+document.addEventListener('pointerdown', function(){
+  if (S.ctx && S.ctx.state === 'suspended') S.ctx.resume();
+}, {passive:true});
+
+/* ============================ 启动 ============================ */
+updateDiag();
+setStatus('未启动');
+refreshCount();
+renderList();
+restore();
+})();
+</script>
+</body>
+</html>
