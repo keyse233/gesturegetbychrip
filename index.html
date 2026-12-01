@@ -19,6 +19,9 @@
   }
   header{position:sticky;top:0;z-index:20;background:rgba(11,15,20,.94);backdrop-filter:blur(10px);
     border-bottom:1px solid var(--line);padding:10px 14px}
+  .headrow{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+  .ver{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:6px;
+    padding:1px 7px;font-variant-numeric:tabular-nums;white-space:nowrap}
   .title{font-size:15px;font-weight:700;letter-spacing:.4px}
   .sub{font-size:12px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
   main{padding:12px 12px 40px;display:flex;flex-direction:column;gap:10px}
@@ -83,7 +86,10 @@
 </head>
 <body>
 <header>
-  <div class="title">声学手势 · 采集端</div>
+  <div class="headrow">
+    <div class="title">声学手势 · 采集端</div>
+    <div class="ver" id="ver">v—</div>
+  </div>
   <div class="sub" id="statusLine"><span class="dot"></span>未启动</div>
 </header>
 
@@ -192,6 +198,8 @@
 'use strict';
 
 /* ============================ 配置 ============================ */
+var VERSION = 'v1.3.0';   // 改动算法/参数时记得改这里，labels.csv 会记下来
+
 var CFG = {
   f0: 5000, f1: 10000,
   chirpMs: 40,
@@ -213,7 +221,8 @@ var HINT = {
   N :'手停在 25 cm 处保持不动，全程不做动作（用于测误触发）。'
 };
 var CSV_COLS = ['file','class','participant','session','rep','distance_cm','direction',
-                'fs','gain','frames','peak','clip_pct','motion_db','tau_min','tau_max','ts'];
+                'fs','gain','frames','peak','clip_pct','motion_db','tau_min','tau_max',
+                'app_ver','ts'];
 
 /* ============================ 状态 ============================ */
 var S = {
@@ -452,6 +461,7 @@ function currentMeta(res){
     motion_db: Number(res.contrast.toFixed(1)),
     tau_min: Number(res.tauMin.toFixed(2)),
     tau_max: Number(res.tauMax.toFixed(2)),
+    app_ver: VERSION,
     ts: new Date().toISOString(),
     ua: navigator.userAgent.slice(0, 120)
   };
@@ -909,7 +919,7 @@ function csvText(items){
     var m = it.meta;
     lines.push([it.name, m.cls, m.participant, m.session, m.rep, m.distance_cm, m.direction,
                 m.fs, m.gain, m.frames, m.peak, m.clip_pct, m.motion_db, m.tau_min, m.tau_max,
-                m.ts].join(','));
+                m.app_ver || '', m.ts].join(','));
   });
   return lines.join('\n');
 }
@@ -1097,6 +1107,7 @@ document.addEventListener('pointerdown', function(){
 }, {passive:true});
 
 /* ============================ 启动 ============================ */
+$('ver').textContent = VERSION;
 updateDiag();
 setStatus('未启动');
 refreshCount();
