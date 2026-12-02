@@ -1,56 +1,6 @@
-# 采集端使用说明（手机浏览器 · 纯本地保存）
+# 采集端使用说明
 
-一个 HTML 文件搞定采集：播放 chirp + 录音 + 逐帧自检 + 本地保存。
-**不需要任何后端**，数据只存在手机上，随时打包成 ZIP 拷到电脑。
-
-目录：
-
-```
-collect/
-├─ index.html   ← 全部逻辑都在这一个文件里（含 AudioWorklet）
-└─ README.md
-```
-
----
-
-## 1. 怎么在手机上打开
-
-浏览器只在**安全上下文**里给麦克风权限，所以 `file://` 和普通 `http://局域网IP` 都不行。三条路，按推荐排序：
-
-### 方案 A：静态托管（最省事，一次配置长期可用）
-
-把这个 `index.html` 传到任意免费静态站点，手机打开 HTTPS 地址即可：
-
-- GitHub Pages / Gitee Pages / Vercel / Netlify / Cloudflare Pages
-- 只要能给一个 `https://…/index.html` 就行，单文件无依赖
-
-优点：不用开电脑、不用连同一个 Wi-Fi、iOS 也能用。
-
-### 方案 B：电脑上开一行静态服务（不写任何代码）
-
-```bash
-cd acoustic-gesture/collect
-python -m http.server 8000
-```
-
-手机连同一 Wi-Fi，访问 `http://电脑IP:8000/`。
-
-**Android 还要多一步**（否则麦克风被拒）：
-
-1. Chrome 地址栏输入 `chrome://flags/#unsafely-treat-insecure-origin-as-secure`
-2. 填入 `http://电脑IP:8000`
-3. 选 `Enabled` → 底部 `Relaunch` → 重开页面
-4. 页面顶部「安全上下文」变成绿色“是”就成功了
-
-**iPhone 没有这个开关**，方案 B 在 iPhone 上不可用，请用方案 A。
-
-### 方案 C：自己已有网站/服务器
-
-直接丢进去即可，不需要 PHP/Node/数据库。
-
----
-
-## 2. 采集流程
+## 1. 采集流程
 
 1. 手机固定在支架上，扬声器/麦克风朝向手势区，桌面贴胶带标出 25 cm 距离线和左右边界。
 2. 点 **启动** → 允许麦克风。顶部会显示实际采样率，以及回声消除/降噪/自动增益的状态（**这三个必须是“关”**）。
@@ -72,7 +22,7 @@ python -m http.server 8000
 
 ---
 
-## 3. 数据长什么样
+## 2. 数据长什么样
 
 ZIP 解压后：
 
@@ -102,7 +52,7 @@ fs, gain, frames, peak, clip_pct, motion_db, tau_min, tau_max, app_ver, ts
 
 ---
 
-## 4. 三个绿灯指标
+## 3. 三个绿灯指标
 
 每采完一段，看页面上四个数字和下面那行 τ：
 
@@ -131,7 +81,7 @@ fs, gain, frames, peak, clip_pct, motion_db, tau_min, tau_max, app_ver, ts
 
 ---
 
-## 5. 把数据弄到电脑
+## 4. 把数据弄到电脑
 
 - Android：文件管理器 → `Download/` → 选中 ZIP → 微信/QQ 传自己 / 数据线 / 云盘
 - iOS：下载会进「文件」App → 隔空投送或存到网盘
@@ -140,7 +90,7 @@ fs, gain, frames, peak, clip_pct, motion_db, tau_min, tau_max, app_ver, ts
 
 ---
 
-## 6. 常见问题
+##5. 常见问题
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
@@ -154,7 +104,7 @@ fs, gain, frames, peak, clip_pct, motion_db, tau_min, tau_max, app_ver, ts
 
 ---
 
-## 7. 想改参数
+## 6. 想改参数
 
 都在 `index.html` 顶部 `var CFG = {…}`：
 
@@ -171,7 +121,7 @@ gain: 0.35             // 初始播放音量
 
 ---
 
-## 8. 版本记录
+## 7. 版本记录
 
 页面右上角显示当前版本，同时写进 `labels.csv` 的 `app_ver` 列。
 **改了算法就一定要改版本号**——否则分不清哪批数据是用哪套指标采的。
@@ -183,5 +133,5 @@ gain: 0.35             // 初始播放音量
 | v1.1.0 | 去掉上传服务器，改为纯本地保存：单段下载 / 打包 ZIP / IndexedDB 兜底 |
 | v1.0.0 | 首版：chirp 播放 + 录音 + 上传到 PC |
 
-升级步骤：覆盖 `index.html` → 提交 → 手机地址加 `?v=3` 强刷 → 确认右上角版本号变了。
+升级步骤：覆盖 `index.html` → 提交 → 手机地址加 `?v=N` 强刷 → 确认右上角版本号变了。
 旧版本采的数据不要和新版本混在一起做统计。
